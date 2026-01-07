@@ -55,10 +55,47 @@ def get_actions(impassable_array, motions, predecessors, start_idx, goal_idx):
 
 def dijkstra_solver(impassable_array, motions, start_idx, goal_idx):
     impassable_array = np.asarray(impassable_array)
-    assert impassable_array.dtype == np.bool
+    assert impassable_array.dtype == bool
     assert isinstance(motions, (VonNeumannMotion, MooreMotion))
     
     graph = make_graph(impassable_array, motions)
     dist_matrix, predecessors = dijkstra(csgraph=graph, indices=xy_to_flatten_idx(impassable_array, *start_idx), return_predecessors=True)
     actions = get_actions(impassable_array, motions, predecessors, start_idx, goal_idx)
     return actions
+
+def get_policy(impassable_array, motions, goal_xy):
+    goal_idx = xy_to_flatten_idx(impassable_array, *goal_xy)
+    impassable_array = np.asarray(impassable_array)
+    maze_shape = impassable_array.shape
+    assert impassable_array.dtype == bool
+    assert isinstance(motions, (VonNeumannMotion, MooreMotion))
+    
+    graph = make_graph(impassable_array, motions)
+    _, next_idx = dijkstra(csgraph=graph, indices=goal_idx, return_predecessors=True)
+
+    n_nodes = len(next_idx)
+    policy = np.zeros(maze_shape + (2,), dtype=np.int32)
+    policy_idx = np.zeros(maze_shape, dtype=np.int32)
+    for idx in range(n_nodes):
+        xy_node = flatten_idx_to_xy(impassable_array, idx)
+        next_xy_node = flatten_idx_to_xy(impassable_array, next_idx[idx])
+        if next_idx[idx] == -9999:
+            #action = [-9,-9]  # special null value
+            action = [0, 0]
+        else:
+            action = next_xy_node - xy_node 
+        policy[xy_node[0], xy_node[1], :] = action
+    
+        if next_idx[idx] == -9999:
+            #policy_idx[xy_node[0], xy_node[1]] = -9  # special null value
+            policy_idx[xy_node[0], xy_node[1]] = -1  # special null value
+        else:
+            found = False
+            for i, motion in enumerate(motions):
+                if np.allclose(action, motion):
+                    found = True
+                    policy_idx[xy_node[0], xy_node[1]] = i
+            assert found
+            
+    return policy, policy_idx
+

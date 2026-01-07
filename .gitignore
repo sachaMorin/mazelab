@@ -13,3 +13,7 @@ __pycache__/
 
 # Jupyter Notebook checkpoints
 .ipynb_checkpoints/
+
+# exp
+train/exp
+slurm-*.out
